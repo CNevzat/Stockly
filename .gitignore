@@ -1,0 +1,74 @@
+# .NET / Avalonia build output
+[Bb]in/
+[Oo]bj/
+/packages/
+.avalonia-build-tasks/
+artifacts/
+
+# Test output and coverage (test source stays in Git)
+TestResults/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+
+# Local IDE and OS files
+.idea/
+.vs/
+_ReSharper.Caches/
+_ReSharper.*/
+*.iml
+*.suo
+*.user
+*.sln.docstates
+*.sln.DotSettings.user
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+
+# Local application data and SQLite companion files
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+*.stocklybackup
+/Data/
+/Backups/
+/Logs/
+/exports/
+/backups/
+
+# Ad-hoc exports in the repository root.
+# Deliberate fixtures under tests/ and documentation assets remain trackable.
+/*.csv
+/*.xlsx
+/*.pdf
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.orig
+*.swp
+*~
+
+# Local secrets and signing material; templates may be committed
+.env
+.env.*
+!.env.example
+!.env.template
+*.secrets.json
+*.pfx
+*.p12
+*.pem
+*.key
+*.mobileprovision
