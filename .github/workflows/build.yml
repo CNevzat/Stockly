@@ -1,0 +1,38 @@
+name: Build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore Stockly.sln
+      - run: dotnet build Stockly.sln --no-restore --configuration Release
+      - run: dotnet test Stockly.sln --no-build --configuration Release --logger trx
+      - name: Package Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package-windows.ps1
+      - name: Package macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          if [[ "$(uname -m)" == "arm64" ]]; then
+            bash scripts/package-macos.sh osx-arm64
+          else
+            bash scripts/package-macos.sh osx-x64
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stockly-${{ matrix.os }}
+          path: |
+            artifacts/**/*.dmg
+            artifacts/**/*Setup.exe

@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup></PropertyGroup><ItemGroup><ProjectReference Include="../Stockly.Domain/Stockly.Domain.csproj" /></ItemGroup><ItemGroup>
+  <PackageReference Include="FluentValidation" Version="12.2.0" />
+</ItemGroup></Project>

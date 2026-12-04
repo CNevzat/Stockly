@@ -1,0 +1,98 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Stockly.Desktop" x:Class="Stockly.Desktop.MainWindow" x:DataType="local:MainWindowViewModel" Title="Stockly — Envanter" Width="1250" Height="850" MinWidth="950" MinHeight="650">
+<Grid Margin="24" RowDefinitions="Auto,*,Auto" RowSpacing="16">
+ <StackPanel><TextBlock Text="Stockly" FontSize="28" FontWeight="Bold"/><TextBlock Text="Atölyeniz ve eşyalarınız • Yerel envanter"/></StackPanel>
+ <StackPanel Grid.Row="1" IsVisible="{Binding ShowWelcome}" IsEnabled="{Binding CanInteract}" Spacing="20" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="600">
+  <TextBlock Text="Hoş geldiniz!" FontSize="32" FontWeight="Bold"/>
+  <TextBlock Text="Sıfırdan bir envanter oluşturun veya önceki bilgisayarınızdaki Stockly yedeğini yükleyin. Veriler bu bilgisayarda saklanır." TextWrapping="Wrap"/>
+  <Button Content="Sıfırdan başla" Command="{Binding StartNewCommand}"/>
+  <Button Content="Yedekten geri yükle" Command="{Binding RestoreCommand}"/>
+  <TextBlock Text="CSV / Excel ile başlamak için sıfırdan başlayın, ardından Veri dosyaları bölümünü açın." TextWrapping="Wrap"/>
+ </StackPanel>
+ <TabControl Grid.Row="1" IsVisible="{Binding ShowWorkspace}" IsEnabled="{Binding CanInteract}">
+  <TabItem Header="Envanter">
+   <Grid ColumnDefinitions="360,*" ColumnSpacing="24" Margin="0,16,0,0">
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+     <StackPanel Spacing="8">
+      <TextBox PlaceholderText="Ad, kod, not veya nitelik ara" Text="{Binding Search}"/>
+      <TextBlock Text="Kategori filtresi"/>
+      <ComboBox ItemsSource="{Binding CategoryFilters}" SelectedItem="{Binding FilterCategory}" HorizontalAlignment="Stretch"/>
+      <ComboBox ItemsSource="{Binding LocationFilters}" SelectedItem="{Binding FilterLocation}" HorizontalAlignment="Stretch"/>
+      <CheckBox Content="Arşivdeki ürünleri göster" IsChecked="{Binding ShowArchive}"/>
+      <Button Content="Yeni ürün" Command="{Binding NewProductCommand}"/>
+     </StackPanel>
+     <ListBox Grid.Row="1" ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}"><ListBox.ItemTemplate><DataTemplate x:DataType="local:ProductRow">
+      <StackPanel Margin="6" Spacing="4"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="17"/><TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/></StackPanel>
+     </DataTemplate></ListBox.ItemTemplate></ListBox>
+    </Grid>
+    <ScrollViewer Grid.Column="1"><StackPanel Spacing="12" Margin="0,0,12,12">
+     <TextBlock Text="{Binding DetailTitle}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
+     <StackPanel Spacing="8" IsEnabled="{Binding CanEditProduct}">
+      <TextBlock Text="Ürün adı"/><TextBox Text="{Binding ProductName}" MaxLength="200"/>
+      <TextBlock Text="Not"/><TextBox Text="{Binding Note}" AcceptsReturn="True" MinHeight="60"/>
+      <TextBlock Text="Kategori"/><ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" HorizontalAlignment="Stretch"/>
+      <TextBlock Text="Nitelikler" FontWeight="SemiBold"/>
+      <ItemsControl ItemsSource="{Binding ProductAttributes}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="local:AttributeRow"><Grid ColumnDefinitions="150,*" Margin="0,4"><TextBlock Text="{Binding Name}" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding Value}" PlaceholderText="Değer (isteğe bağlı)"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><ComboBox ItemsSource="{Binding Attributes}" SelectedItem="{Binding SelectedAttribute}" HorizontalAlignment="Stretch" PlaceholderText="Nitelik seçin"/><Button Grid.Column="1" Content="Nitelik ekle" Command="{Binding AttachAttributeCommand}"/></Grid>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><TextBox Text="{Binding NewAttributeName}" PlaceholderText="Yeni nitelik adı" MaxLength="200"/><Button Grid.Column="1" Content="Oluştur ve ekle" Command="{Binding CreateAndAttachAttributeCommand}"/></Grid>
+      <Button Content="Seçili niteliğin ürün bağlantısını kaldır…" Command="{Binding RemoveAttributeCommand}"/>
+      <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Ürünü kaydet" Command="{Binding AddCommand}"/><Button Content="Değişiklikleri geri al…" Command="{Binding DiscardDraftCommand}"/></StackPanel>
+     </StackPanel>
+     <StackPanel IsVisible="{Binding HasSelectedProduct}" Spacing="10">
+      <Separator/><TextBlock Text="Konumlara göre adet" FontSize="18" FontWeight="SemiBold"/>
+      <ItemsControl ItemsSource="{Binding Balances}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="local:BalanceRow"><Grid ColumnDefinitions="*,Auto" Margin="0,4"><TextBlock Text="{Binding Location}" TextWrapping="Wrap"/><TextBlock Grid.Column="1" Text="{Binding Quantity}" FontWeight="Bold"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+      <StackPanel IsVisible="{Binding IsActiveSelection}" Spacing="8">
+       <TextBlock Text="Stok işlemi" FontWeight="SemiBold"/>
+       <ComboBox ItemsSource="{Binding Operations}" SelectedIndex="{Binding OperationIndex}" HorizontalAlignment="Stretch"/>
+       <TextBlock Text="Konum / Kaynak"/><ComboBox ItemsSource="{Binding Locations}" SelectedItem="{Binding StockLocation}" HorizontalAlignment="Stretch"/>
+       <StackPanel IsVisible="{Binding IsTransfer}" Spacing="4"><TextBlock Text="Hedef konum"/><ComboBox ItemsSource="{Binding Locations}" SelectedItem="{Binding DestinationLocation}" HorizontalAlignment="Stretch"/></StackPanel>
+       <TextBlock Text="Adet — sayımda bu konumun yeni toplamını girin" TextWrapping="Wrap"/><TextBox Text="{Binding QuantityText}" PlaceholderText="Tam sayı"/>
+       <TextBox Text="{Binding MovementNote}" PlaceholderText="İşlem açıklaması (isteğe bağlı)"/>
+       <Button Content="İşlemi kaydet" Command="{Binding MoveStockCommand}"/>
+       <Button Content="Arşive al (yalnız sıfır adet)" Command="{Binding ArchiveCommand}"/>
+      </StackPanel>
+      <StackPanel IsVisible="{Binding IsArchivedSelection}" Orientation="Horizontal" Spacing="8"><Button Content="Arşivden çıkar" Command="{Binding ArchiveCommand}"/><Button Content="Kalıcı sil…" Command="{Binding DeleteCommand}"/></StackPanel>
+      <TextBlock Text="İşlem geçmişi" FontSize="18" FontWeight="SemiBold"/>
+      <ItemsControl ItemsSource="{Binding Movements}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="local:MovementRow"><Border BorderBrush="#DDDDDD" BorderThickness="0,0,0,1" Padding="0,8"><TextBlock Text="{Binding Description}" TextWrapping="Wrap"/></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+     </StackPanel>
+    </StackPanel></ScrollViewer>
+   </Grid>
+  </TabItem>
+  <TabItem Header="Kategoriler ve nitelikler"><ScrollViewer><StackPanel MaxWidth="680" HorizontalAlignment="Left" Spacing="12" Margin="0,16">
+   <TextBlock Text="Kategori yönetimi" FontSize="20" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding EditingCategory}" PlaceholderText="Düzenlemek için kategori seçin" HorizontalAlignment="Stretch"/>
+   <TextBox Text="{Binding CategoryName}" PlaceholderText="Kategori adı" MaxLength="200"/>
+   <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding ParentCategory}" PlaceholderText="Üst kategori (isteğe bağlı)" HorizontalAlignment="Stretch"/>
+   <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Yeni kategori oluştur" Command="{Binding CreateCategoryCommand}"/><Button Content="Seçiliyi güncelle" Command="{Binding UpdateCategoryCommand}"/><Button Content="Seçiliyi sil…" Command="{Binding DeleteCategoryCommand}"/></StackPanel>
+   <Separator/><TextBlock Text="Ortak nitelik yönetimi" FontSize="20" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding Attributes}" SelectedItem="{Binding EditingAttribute}" PlaceholderText="Düzenlemek için nitelik seçin" HorizontalAlignment="Stretch"/>
+   <TextBox Text="{Binding AttributeName}" PlaceholderText="Örneğin: Cins, Hacim, Malzeme" MaxLength="200"/>
+   <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Yeni nitelik oluştur" Command="{Binding CreateAttributeCommand}"/><Button Content="Seçiliyi güncelle" Command="{Binding RenameAttributeCommand}"/><Button Content="Seçiliyi sil…" Command="{Binding DeleteAttributeCommand}"/></StackPanel>
+   <Separator/><TextBlock Text="Kategori şablonuna nitelik ekle" FontSize="20" FontWeight="SemiBold"/>
+   <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding TemplateCategory}" PlaceholderText="Kategori seçin" HorizontalAlignment="Stretch"/>
+   <ComboBox ItemsSource="{Binding Attributes}" SelectedItem="{Binding TemplateAttribute}" PlaceholderText="Nitelik seçin" HorizontalAlignment="Stretch"/>
+   <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Şablona ekle" Command="{Binding SetTemplateCommand}"/><Button Content="Şablondan kaldır" Command="{Binding RemoveTemplateCommand}"/></StackPanel>
+   <TextBlock Text="{Binding TemplateSummary}" TextWrapping="Wrap"/>
+   <TextBlock Text="Alt kategoriler üst kategorilerin niteliklerini devralır. Değerlerin doldurulması zorunlu değildir." TextWrapping="Wrap"/>
+  </StackPanel></ScrollViewer></TabItem>
+  <TabItem Header="Konumlar"><StackPanel MaxWidth="680" HorizontalAlignment="Left" Spacing="12" Margin="0,16">
+   <TextBlock Text="Konum yönetimi" FontSize="20" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding Locations}" SelectedItem="{Binding EditingLocation}" PlaceholderText="Düzenlemek için konum seçin" HorizontalAlignment="Stretch"/>
+   <TextBox Text="{Binding LocationName}" PlaceholderText="Depo, dolap veya raf adı" MaxLength="200"/>
+   <ComboBox ItemsSource="{Binding ParentLocations}" SelectedItem="{Binding ParentLocation}" PlaceholderText="Üst konum (isteğe bağlı)" HorizontalAlignment="Stretch"/>
+   <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Yeni konum oluştur" Command="{Binding CreateLocationCommand}"/><Button Content="Seçiliyi güncelle" Command="{Binding UpdateLocationCommand}"/><Button Content="Seçiliyi sil…" Command="{Binding DeleteLocationCommand}"/></StackPanel>
+   <TextBlock Text="Mevcut konumlar" FontWeight="SemiBold"/><ListBox ItemsSource="{Binding Locations}" MaxHeight="400"/>
+  </StackPanel></TabItem>
+  <TabItem Header="Veri dosyaları"><ScrollViewer><StackPanel Spacing="14" Margin="0,16" MaxWidth="1000" HorizontalAlignment="Left">
+   <TextBlock Text="Manuel yedekleme" FontSize="20" FontWeight="SemiBold"/>
+   <TextBlock Text="Tam yedek tüm envanteri ve işlem geçmişini taşır. Geri yükleme mevcut verilerin yerini alır." TextWrapping="Wrap"/>
+   <StackPanel Orientation="Horizontal" Spacing="10"><Button Content=".stocklybackup kaydet" Command="{Binding BackupCommand}"/><Button Content="Yedekten geri yükle…" Command="{Binding RestoreCommand}"/></StackPanel>
+   <Separator/><TextBlock Text="Filtreli listeyi dışa aktar" FontSize="20" FontWeight="SemiBold"/>
+   <TextBlock Text="Envanter sekmesindeki arama, kategori, konum ve arşiv filtrelerine uyan ürünlerin tüm konumları aktarılır." TextWrapping="Wrap"/>
+   <StackPanel Orientation="Horizontal" Spacing="10"><ComboBox ItemsSource="{Binding ExportFormats}" SelectedItem="{Binding ExportFormat}"/><Button Content="Dışa aktar" Command="{Binding ExportCommand}"/></StackPanel>
+   <Separator/><TextBlock Text="CSV / Excel ile toplu ürün ekle" FontSize="20" FontWeight="SemiBold"/>
+   <TextBlock Text="Şablonda Kod, Ad, Kategori, Konum, Adet, Not sütunları bulunur. Nitelik:Cins gibi ek sütunlar kullanabilirsiniz. Kategori ve konum yollarını / ile ayırın; belirtilmemiş alanları boş bırakın. CSV UTF-8 ve noktalı virgül ayrımlıdır." TextWrapping="Wrap"/>
+   <StackPanel Orientation="Horizontal" Spacing="10"><ComboBox SelectedItem="{Binding TemplateFormat}"><x:String>xlsx</x:String><x:String>csv</x:String></ComboBox><Button Content="Boş şablon indir" Command="{Binding TemplateCommand}"/></StackPanel>
+   <Button Content="Dosya seç ve önizle" Command="{Binding PreviewImportCommand}"/>
+   <TextBox Text="{Binding ImportSummary, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="180" MaxHeight="360"/>
+   <Button Content="Önizlemeyi onayla ve aktar" Command="{Binding ImportCommand}" IsEnabled="{Binding CanImport}"/>
+  </StackPanel></ScrollViewer></TabItem>
+ </TabControl>
+ <Border Grid.Row="2" Background="#EEF2F6" Padding="12" CornerRadius="6"><StackPanel Spacing="8"><TextBlock Text="{Binding Status}" TextWrapping="Wrap"/><StackPanel IsVisible="{Binding NeedsRecovery}" Orientation="Horizontal" Spacing="8"><Button Content="Tekrar dene" Command="{Binding LoadCommand}"/><Button Content="Yedekten kurtar…" Command="{Binding RestoreCommand}"/></StackPanel></StackPanel></Border>
+</Grid></Window>

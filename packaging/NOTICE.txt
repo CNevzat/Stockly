@@ -1,0 +1,12 @@
+Stockly 0.1.0 - development build
+
+Uses .NET, Avalonia, CommunityToolkit.Mvvm, EF Core, SQLite/SQLitePCLRaw,
+FluentValidation, CsvHelper, ClosedXML/OpenXML, QuestPDF and Serilog.
+Their respective licenses apply. Dependency versions are pinned in project files.
+NuGet packages contain each dependency's applicable license documents.
+
+QuestPDF is configured for Community use for this learning/portfolio project.
+Before production distribution, verify eligibility against the current license:
+https://www.questpdf.com/license/guide.html
+
+This development build is not publisher-signed or notarized.
