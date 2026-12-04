@@ -135,3 +135,8 @@ Yerel 5.000 ürün testi: ViewModel veri yükleme 25 ms, arama 10 ms. Bu ölçü
 - Intel Mac DMG üretildi ve Apple Silicon üzerinde Rosetta ile 5 saniyelik açılış kontrolü geçti; bu, gerçek Intel Mac üzerinde uçtan uca kullanım testi değildir.
 - Apple Developer ID/notarization ve Windows yayıncı imzası: sertifika/hesap gerektirir; yerel kimlik kontrolünde geçerli imzalama kimliği bulunmadı.
 - Son kullanıcı kabulü: gerçek envanterle kullanım değerlendirmesi yapılmadı. Otomatik testlerin geçmesi bunun yerine geçmez.
+
+## GitHub doğrulama sonucu
+
+[26f8828 commit çalışması](https://github.com/CNevzat/Stockly/actions/runs/47392234756) Windows ve macOS üzerinde başarıyla tamamlandı: derleme, otomatik testler ve paket üretimi geçti.
+Yerel workflow güncellemesi, Windows kurucusunun geçici dizine kurulmasını, uygulamanın açılışını ve kaldırma sonrası dış veri dizininin korunmasını da sınar. Bu yeni adım bir sonraki push sonrasında çalışacaktır; henüz geçmiş sonuçlara dahil değildir.

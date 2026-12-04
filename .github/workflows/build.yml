@@ -21,6 +21,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/package-windows.ps1
+      - name: Verify Windows installation and startup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test-windows-install.ps1
       - name: Package macOS
         if: runner.os == 'macOS'
         shell: bash
@@ -36,3 +40,10 @@ jobs:
           path: |
             artifacts/**/*.dmg
             artifacts/**/*Setup.exe
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Test-results-${{ matrix.os }}
+          path: '**/TestResults/*.trx'
+          if-no-files-found: warn
