@@ -26,7 +26,7 @@ CSV/Excel ile başlamak için boş envanter oluşturup **Veri dosyaları** sekme
 ## Kullanım
 
 - **Envanter:** Ürün oluşturma/düzenleme, otomatik kod, not, kategori, serbest metin nitelikleri, arama ve filtreler.
-- **Kategoriler ve nitelikler:** Kategori ağacı; ortak nitelikler; üst kategorilerden devralınan, isteğe bağlı nitelik şablonları.
+- **Kategoriler ve nitelikler:** Kategori ağacı ve ortak nitelik adları. Nitelik değerleri yalnız ürüne aittir; kategori şablonu arayüzü ve otomatik alan ekleme kaldırılmıştır.
 - **Konumlar:** Depo/dolap/raf gibi sınırsız seviyede konum ağacı; belirtilmemiş konum seçeneği.
 - **Stok:** Ürün seçip ekleme, azaltma, taşıma veya sayım düzeltmesi yapın. Sayım, seçili konumun yeni adedidir; diğer işlemler değişen adedi alır. Miktarlar tam sayıdır, negatif stok engellenir.
 - **Arşiv:** Yalnızca toplam adedi sıfır olan ürün arşivlenir. Arşiv filtresinden geri çıkarılabilir veya onayla ürün ve tüm geçmişi kalıcı silinebilir.
@@ -118,20 +118,20 @@ GitHub Actions yapılandırması Windows ve macOS üzerinde derleme/test için h
 
 ## Doğrulama ve sınırlar
 
-31 test: stok/transfer atomikliği, negatif stok engeli, migration, nitelik koruma, arşiv/silme,
-CSV/XLSX turu, bozuk yedek koruması, ilk kurulumda geri yükleme, PDF üretimi ve gerçek XAML ekranı.
+40 test: stok/transfer atomikliği, negatif stok engeli, migration, nitelik koruma, arşiv/silme,
+CSV/XLSX turu, bozuk yedek koruması, ilk kurulumda geri yükleme, PDF üretimi ve gerçek XAML ekranı. Yeni testler atomik ürün/lokasyon/nitelik kaydını, fotoğraf ekleme/değiştirme/kapak seçimini, görsel dosya doğrulamasını, fotoğraflı yedeği ve eski şemadan geçişi kapsar.
 
-Liste ve işlem geçmişi mevcut sürümde belleğe yüklenir; çok büyük envanterler için sayfalama henüz yoktur.
-Mac ARM64 self-contained uygulamasının yerel açılışı ve DMG bütünlüğü kontrol edilmiştir. Windows x64 self-contained çıktı da oluşturulmuştur.
-Windows'ta yerel çalıştırma ve kurucu testi, Intel Mac testi, imzalama/notarization ve son kullanıcı kabul testi henüz tamamlanmamıştır.
-Dashboard/grafikler, fotoğraf, barkod, seri numarası, zimmet, muhasebe ve otomatik güncelleme kapsam dışındadır.
+Ürünler 12, tanım listeleri, lokasyon bakiyeleri ve işlem geçmişi 20 kayıtlık sayfalarda gösterilir. Sayfalama şu an bellekteki envanter üzerinden yapılır; veritabanı sorgusu düzeyinde sayfalama henüz yoktur. Tam fotoğraflar yalnız ürün açıldığında, kapak küçük resimleri yalnız görünür ürün sayfası için yüklenir.
+Mac ARM64 self-contained uygulaması ve DMG paketi üretildi; DMG bütünlüğü doğrulandı. İlk denemelerde görülen Avalonia RenderTimer -6661 hatası, sonraki kontrolde uygulama kodu değiştirilmeden tekrarlanmadı. Güncel ARM64 paketi geçici veri diziniyle 5 saniye boyunca çalıştı. Bu kontrol gerçek kullanıcı işlemlerini ve yerel dosya seçicilerini kapsamaz. Windows x64 self-contained yayın da başarıyla üretildi; yeni sürümün Windows çalıştırma/kurucu testi henüz yapılmadı.
+Bu değişikliklerin Windows testi için yeni CI çalışması gerekir. Gerçek Intel Mac testi, imzalama/notarization ve son kullanıcı kabul testi henüz tamamlanmamıştır.
+Dashboard/grafikler, barkod, seri numarası, zimmet, muhasebe ve otomatik güncelleme kapsam dışındadır.
 
-Yerel 5.000 ürün testi: ViewModel veri yükleme 25 ms, arama 10 ms. Bu ölçüm ekran çizimini ve gerçek kullanıcı etkileşimini kapsamaz; donanıma/veri yapısına göre değişir.
+5.000 ürünle yükleme, sayfalama ve arama testi vardır. Bu kontrol gerçek kullanıcı etkileşiminin ve büyük fotoğraf arşivleriyle performans ölçümünün yerine geçmez.
 
 ## Dağıtım öncesi açık kontroller
 
 - Yerel macOS dosya seçicileri: erişilebilirlik otomasyonu kapalı olduğundan otomatik tıklama testi yapılmadı. Dosya seçimi sonucunu alan uygulama komutları test edildi.
-- Windows kurucu/çalıştırma: bu Mac üzerinde çalıştırılmadı. GitHub workflow test ve paket üretimine hazır; uzak depo tanımlı olmadığından tetiklenmedi.
+- Windows kurucu/çalıştırma: önceki sürüm için GitHub Actions üzerinde geçti; yeni yerel değişiklikler henüz uzak CI ile doğrulanmadı.
 - Intel Mac DMG üretildi ve Apple Silicon üzerinde Rosetta ile 5 saniyelik açılış kontrolü geçti; bu, gerçek Intel Mac üzerinde uçtan uca kullanım testi değildir.
 - Apple Developer ID/notarization ve Windows yayıncı imzası: sertifika/hesap gerektirir; yerel kimlik kontrolünde geçerli imzalama kimliği bulunmadı.
 - Son kullanıcı kabulü: gerçek envanterle kullanım değerlendirmesi yapılmadı. Otomatik testlerin geçmesi bunun yerine geçmez.
@@ -139,4 +139,35 @@ Yerel 5.000 ürün testi: ViewModel veri yükleme 25 ms, arama 10 ms. Bu ölçü
 ## GitHub doğrulama sonucu
 
 [26f8828 commit çalışması](https://github.com/CNevzat/Stockly/actions/runs/47392234756) Windows ve macOS üzerinde başarıyla tamamlandı: derleme, otomatik testler ve paket üretimi geçti.
-Yerel workflow güncellemesi, Windows kurucusunun geçici dizine kurulmasını, uygulamanın açılışını ve kaldırma sonrası dış veri dizininin korunmasını da sınar. Bu yeni adım bir sonraki push sonrasında çalışacaktır; henüz geçmiş sonuçlara dahil değildir.
+[b87c774 commit çalışmasında](https://github.com/CNevzat/Stockly/actions/runs/47394048685) Windows kurulumu, açılışı ve kaldırma sonrası dış veri dizininin korunması da geçti. Bu sonuç yeni yerel ürün/fotoğraf arayüzü değişikliklerini kapsamaz.
+
+## Sadeleştirilmiş menü düzeni
+
+Sol menü: Ürünler, Kategoriler, Lokasyonlar, Nitelikler ve Dosya işlemleri.
+Kategoriler ve Lokasyonlar menülerinde ana kayıtlar ile alt kayıtlar ayrı sekmelerdedir. Alt kayıt oluşturmak için önce mevcut bir üst kayıt seçilir.
+Tanım ekranlarında liste → seç → Düzenle/Sil akışı kullanılır; Ekle ayrı bir Kaydet/İptal formu açar.
+Ürünler ayrı, fotoğraflı kart sayfasında gösterilir. Karttan salt okunur ürün detayına girilir; Düzenle ve Stok işlemi düğmeleri ilgili formu açar. Ürün bilgileri → İleri → Stok ve lokasyonlar → Ürünü oluştur/Güncelle akışı kullanılır. İleri kayıt yapmaz; yeni ürün, nitelik değerleri, fotoğraflar ve başlangıç adetleri son adımda tek transaction içinde kaydedilir. Boş nitelik değeri kabul edilmez. Kategori ve lokasyon tanımları ise kendi Oluştur düğmeleriyle hemen kaydedilir.
+
+Aynı ürün birden çok lokasyon bakiyesine sahip olabilir. Örneğin 10 pense: Atölye 3 + Konumu belirtilmemiş 7. Taşı işlemi toplamı değiştirmeden dağılımı değiştirir. Yeni alt kategori/lokasyon oluşturmak hiçbir ürünü veya adedi otomatik taşımaz. Filtrelerde alt kayıtların dahil edilmesi seçilebilir.
+
+Filtreler: metin (ad/kod/açıklama/nitelik), kategori, lokasyon, toplam adet aralığı, ekleme tarihi aralığı ve arşiv. Dışa aktarma yalnız görünen sayfayı değil, filtreye uyan tüm ürünleri kapsar. Eski ürünlerin bilinmeyen ekleme tarihi boş kalır; tarih aralığı filtrelerinde gösterilmez.
+
+Ürün başına en fazla 8 JPEG/PNG, dosya başına 10 MB ve 20 megapiksel kabul edilir. İçerik gerçek görsel kod çözücüsüyle doğrulanır, yön bilgisi uygulanır ve görsel yeniden kodlanır; EXIF metaverisi taşınmaz. Fotoğraf ekle/değiştir/kaldır ve kapak seçimi ürün kaydında uygulanır. Veritabanındaki fotoğraflar `.stocklybackup` yedeğine dahildir. CSV/Excel/PDF liste dışa aktarımları fotoğrafları taşımaz. Yedek veritabanı sınırı 8 GB'dır.
+
+`ProductPhotosAndCreatedDate` migration'ı fotoğraf tablosunu ve nullable ekleme tarihini ekler. Önceki yedekler geri yüklenirken göç uygulanır; mevcut ürün nitelikleri korunur. Eski kategori şablon tabloları şema uyumluluğu için tutulur fakat ürün formuna alan eklemez.
+
+Yedekleme, dışa aktarma ve içe aktarma ayrı sekmelerdedir.
+
+## Tekrarlanabilir macOS açılış kontrolü
+
+Paketi oluşturduktan sonra açık bir macOS masaüstü oturumunda çalıştırın:
+
+```bash
+python3 scripts/test-macos-startup.py
+# Farklı paketi kontrol etmek için:
+python3 scripts/test-macos-startup.py --app artifacts/osx-x64/Stockly.app
+```
+
+Kontrol, CoreGraphics üzerinden aktif ekranı sorgular; ekran yoksa doğrulanamadığını bildirerek kod 2 ile çıkar. Uygulama ayrı, geçici bir veri diziniyle açılır ve 5 saniye sonra kapatılır; mevcut envanter kullanılmaz. Erken kapanma kod 1, başarılı açılış kod 0 döndürür. Bu kontrol uçtan uca kullanıcı kabul testi değildir.
+
+CI artık her işletim sistemi için ürün listesi, ürün detayı ve kategori ekranı görüntülerini `UI-screenshots-*` artifact'ine kaydeder. macOS paketinin ad-hoc imzası ve DMG bütünlüğü de kontrol edilir. Windows kurulum/açılış/kaldırma kontrolü mevcut workflow'da yer alır. Bu yerel workflow değişiklikleri ancak commit/push sonrasında uzak ortamda çalışır.

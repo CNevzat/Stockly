@@ -5,6 +5,7 @@ namespace Stockly.Desktop;
 
 public partial class MainWindow : Window
 {
+    private MainWindowViewModel? observedModel;
     private bool closeApproved;
     private bool closePending;
     public MainWindow()
@@ -22,11 +23,28 @@ public partial class MainWindow : Window
             }
             finally { closePending = false; }
         };
-        DataContextChanged += (_, _) => { if (DataContext is MainWindowViewModel model) { model.ConfirmAsync = ConfirmAsync; model.ChooseFileAsync = ChooseFileAsync; model.RestoreChoiceAsync = RestoreChoiceAsync; } };
+        DataContextChanged += (_, _) =>
+        {
+            if (observedModel is not null) observedModel.PropertyChanged -= OnModelPropertyChanged;
+            observedModel = DataContext as MainWindowViewModel;
+            if (observedModel is not null)
+            {
+                observedModel.ConfirmAsync = ConfirmAsync; observedModel.ChooseFileAsync = ChooseFileAsync; observedModel.RestoreChoiceAsync = RestoreChoiceAsync;
+                observedModel.PropertyChanged += OnModelPropertyChanged;
+            }
+        };
+    }
+    private void OnModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainWindowViewModel.ProductStep) or nameof(MainWindowViewModel.ShowProductList) or nameof(MainWindowViewModel.ShowProductDetails))
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (this.FindControl<ScrollViewer>("ProductEditorScroll") is { } scroll) scroll.Offset = default;
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
     private async Task<string?> ChooseFileAsync(string format, bool save)
     {
-        var extensions = format == "import" ? new[] { "csv", "xlsx" } : new[] { format };
+        var extensions = format == "import" ? new[] { "csv", "xlsx" } : format == "photo" ? new[] { "jpg", "jpeg", "png" } : new[] { format };
         var filter = new Avalonia.Platform.Storage.FilePickerFileType(format.ToUpperInvariant()) { Patterns = extensions.Select(x => "*." + x).ToArray() };
         if (save)
         {

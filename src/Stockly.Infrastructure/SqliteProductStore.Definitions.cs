@@ -63,7 +63,8 @@ public sealed partial class SqliteProductStore
     public async Task DeleteAttributeAsync(Guid id, CancellationToken ct = default)
     {
         await using var db = CreateContext(); await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        if (await db.ProductAttributes.AnyAsync(x => x.AttributeId == id, ct) || await db.CategoryAttributes.AnyAsync(x => x.AttributeId == id, ct)) throw new ArgumentException("Önce niteliğin ürün ve kategori bağlantılarını kaldırın.");
+        if (await db.ProductAttributes.AnyAsync(x => x.AttributeId == id, ct)) throw new ArgumentException("Önce niteliğin ürün bağlantılarını kaldırın.");
+        await db.CategoryAttributes.Where(x => x.AttributeId == id).ExecuteDeleteAsync(ct);
         db.Attributes.Remove(await db.Attributes.SingleAsync(x => x.Id == id, ct)); await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
     }
     public async Task RemoveTemplateAsync(Guid categoryId, Guid attributeId, CancellationToken ct = default)

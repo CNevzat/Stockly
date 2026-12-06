@@ -16,6 +16,35 @@ public sealed class FileWorkflowTests : IAsyncLifetime
     public Task DisposeAsync() { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(directory, true); return Task.CompletedTask; }
     private static ImportRow Row(string code, string location, int quantity) => new(2, code, "Kargaburun", "Alet / Pense", location, quantity, "Çelik", new Dictionary<string, string> { ["Cins"] = "İnce uçlu" });
     [Fact]
+    public async Task Definition_editors_require_parent_and_separate_create_edit_delete()
+    {
+        var model = new MainWindowViewModel(store, store.InitializeAsync) { ConfirmAsync = _ => Task.FromResult(true) };
+        await model.LoadCommand.ExecuteAsync(null);
+        Assert.False(model.ChildCategoryEditor.CanAdd);
+        model.ChildCategoryEditor.AddCommand.Execute(null); Assert.False(model.ChildCategoryEditor.IsEditing);
+        model.CategoryEditor.AddCommand.Execute(null); model.CategoryEditor.Name = "El aletleri";
+        await model.CategoryEditor.SaveCommand.ExecuteAsync(null);
+        Assert.False(model.CategoryEditor.IsEditing);
+        var root = Assert.Single(model.CategoryEditor.Items);
+        model.ChildCategoryEditor.Parent = model.ChildCategoryEditor.Parents.Single(x => x.Id == root.Id);
+        model.ChildCategoryEditor.AddCommand.Execute(null); model.ChildCategoryEditor.Name = "Pense";
+        await model.ChildCategoryEditor.SaveCommand.ExecuteAsync(null);
+        Assert.Single(model.CategoryEditor.Items);
+        var child = Assert.Single(model.ChildCategoryEditor.Items); Assert.Equal(root.Id, child.ParentId);
+        model.ChildCategoryEditor.Selected = child; model.ChildCategoryEditor.EditCommand.Execute(null);
+        model.ChildCategoryEditor.Name = "Penseler"; await model.ChildCategoryEditor.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("Penseler", Assert.Single(model.ChildCategoryEditor.Items).Name);
+        model.CategoryEditor.Selected = root; await model.CategoryEditor.DeleteCommand.ExecuteAsync(null);
+        Assert.Single(model.CategoryEditor.Items); Assert.Contains("taşıyın", model.CategoryEditor.Message);
+        model.ChildCategoryEditor.Selected = Assert.Single(model.ChildCategoryEditor.Items);
+        await model.ChildCategoryEditor.DeleteCommand.ExecuteAsync(null); Assert.Empty(model.ChildCategoryEditor.Items);
+        Assert.False(model.ChildLocationEditor.CanAdd);
+        model.LocationEditor.AddCommand.Execute(null); model.LocationEditor.Name = "Atölye"; await model.LocationEditor.SaveCommand.ExecuteAsync(null);
+        model.ChildLocationEditor.Parent = Assert.Single(model.ChildLocationEditor.Parents);
+        model.ChildLocationEditor.AddCommand.Execute(null); model.ChildLocationEditor.Name = "Dolap"; await model.ChildLocationEditor.SaveCommand.ExecuteAsync(null);
+        Assert.Equal(Assert.Single(model.LocationEditor.Items).Id, Assert.Single(model.ChildLocationEditor.Items).ParentId);
+    }
+    [Fact]
     public async Task Missing_table_in_otherwise_valid_backup_cannot_replace_live_data()
     {
         await store.AddAsync(Product.Create("Korunacak"));
@@ -109,7 +138,8 @@ public sealed class FileWorkflowTests : IAsyncLifetime
         var timer = System.Diagnostics.Stopwatch.StartNew();
         await model.LoadCommand.ExecuteAsync(null);
         var load = timer.ElapsedMilliseconds;
-        Assert.Equal(5000, model.Products.Count);
+        Assert.Equal(12, model.Products.Count); Assert.StartsWith("5000 ürün", model.PageSummary);
+        model.NextPageCommand.Execute(null); Assert.Equal(2, model.Page); Assert.Equal(12, model.Products.Count);
         timer.Restart(); model.Search = "Alet 04999";
         Assert.Single(model.Products); Assert.Equal(2, model.Products[0].Quantity);
         var output = Environment.GetEnvironmentVariable("STOCKLY_PERF_REPORT");
@@ -142,7 +172,7 @@ public sealed class FileWorkflowTests : IAsyncLifetime
     public async Task Inline_attribute_creation_preserves_unsaved_product_fields()
     {
         var model = new MainWindowViewModel(store, store.InitializeAsync); await model.LoadCommand.ExecuteAsync(null);
-        model.ProductName = "Yeni pense"; model.Note = "Taslak"; model.NewAttributeName = "Malzeme";
+        model.ProductName = "Yeni pense"; model.Note = "Taslak"; model.NewAttributeName = "Malzeme"; model.NewAttributeValue = "Çelik";
         await model.CreateAndAttachAttributeCommand.ExecuteAsync(null);
         Assert.Equal("Yeni pense", model.ProductName); Assert.Equal("Taslak", model.Note);
         Assert.Equal("Malzeme", Assert.Single(model.ProductAttributes).Name);
@@ -242,7 +272,7 @@ public sealed class FileWorkflowTests : IAsyncLifetime
         model.Search = "olmayan"; Assert.Empty(model.Products);
     }
     [Fact]
-    public async Task Inherited_template_does_not_duplicate_existing_values()
+    public async Task Legacy_templates_do_not_add_fields_and_existing_product_values_survive()
     {
         var parent = await store.CreateCategoryAsync("Alet", null); var child = await store.CreateCategoryAsync("Pense", parent);
         var attribute = await store.CreateAttributeAsync("Cins"); await store.SetTemplateAsync(parent, attribute);
@@ -250,5 +280,7 @@ public sealed class FileWorkflowTests : IAsyncLifetime
         var model = new MainWindowViewModel(store, store.InitializeAsync); await model.LoadCommand.ExecuteAsync(null); model.SelectedProduct = Assert.Single(model.Products);
         Assert.Equal("Uzun", Assert.Single(model.ProductAttributes).Value);
         model.SelectedCategory = model.Categories.First(x => x.Id is null); Assert.Equal("Uzun", Assert.Single(model.ProductAttributes).Value);
+        model.NewProductCommand.Execute(null); model.SelectedCategory = model.Categories.Single(x => x.Id == child);
+        Assert.Empty(model.ProductAttributes);
     }
 }

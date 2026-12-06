@@ -11,8 +11,15 @@ public sealed record Choice(Guid? Id, string Name)
 {
     public override string ToString() => Name;
 }
-public sealed record ProductRow(Guid Id, string Name, string Code, string Category, long Quantity, bool Archived)
+public sealed partial class ProductRow(Guid id, string name, string code, string category, long quantity, bool archived) : ObservableObject
 {
+    public Guid Id { get; } = id;
+    public string Name { get; } = name;
+    public string Code { get; } = code;
+    public string Category { get; } = category;
+    public long Quantity { get; } = quantity;
+    public bool Archived { get; } = archived;
+    [ObservableProperty] private Avalonia.Media.Imaging.Bitmap? cover;
     public string Summary => $"{Category} • {Quantity} adet";
 }
 public sealed partial class AttributeRow(Guid id, string name, string value) : ObservableObject
@@ -27,7 +34,7 @@ public sealed record MovementRow(string Description);
 public partial class MainWindowViewModel(IInventoryStore store, Func<CancellationToken, Task> initialize) : ObservableObject
 {
     private InventorySnapshot? snapshot;
-    private sealed record EditorDraft(string Name, string? Note, Guid? Category, Dictionary<Guid, string> Values);
+    private sealed record EditorDraft(string Name, string? Note, Guid? Category, Dictionary<Guid, string> Values, Dictionary<Guid, string> Names);
     private readonly Dictionary<Guid, EditorDraft> drafts = [];
     private bool rebuildingSelection;
     private void RememberDraft(Guid id)
@@ -36,7 +43,7 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
         if (IsChanged(id, draft)) drafts[id] = draft;
         else drafts.Remove(id);
     }
-    private EditorDraft CaptureDraft() => new(ProductName, Note, SelectedCategory?.Id, ProductAttributes.ToDictionary(x => x.Id, x => x.Value));
+    private EditorDraft CaptureDraft() => new(ProductName, Note, SelectedCategory?.Id, ProductAttributes.ToDictionary(x => x.Id, x => x.Value), ProductAttributes.ToDictionary(x => x.Id, x => x.Name));
     private bool IsChanged(Guid id, EditorDraft draft)
     {
         var saved = snapshot?.Products.FirstOrDefault(x => x.Id == id);
@@ -45,12 +52,13 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
         return values.Any(x => !draft.Values.TryGetValue(x.Key, out var value) || value != x.Value)
             || draft.Values.Any(x => !values.ContainsKey(x.Key) && !string.IsNullOrEmpty(x.Value));
     }
-    public bool HasUnsavedChanges => IsChanged(SelectedProduct?.Id ?? Guid.Empty, CaptureDraft())
-        || drafts.Any(x => x.Key != (SelectedProduct?.Id ?? Guid.Empty) && IsChanged(x.Key, x.Value));
+    public bool HasUnsavedChanges => HasWorkspaceChanges || IsChanged(SelectedProduct?.Id ?? Guid.Empty, CaptureDraft())
+        || drafts.Any(x => x.Key != (SelectedProduct?.Id ?? Guid.Empty) && IsChanged(x.Key, x.Value))
+        || new[] { categoryEditor, childCategoryEditor, locationEditor, childLocationEditor, attributeEditor }.Any(x => x?.HasUnsavedChanges == true);
     public async Task<bool> RequestCloseAsync()
     {
         if (IsBusy) { Status = "İşlem sürüyor. Tamamlandıktan sonra pencereyi kapatabilirsiniz."; return false; }
-        return !HasUnsavedChanges || await ConfirmAsync("Kaydedilmemiş ürün değişiklikleri var. Kaydetmeden çıkılsın mı?");
+        return !HasUnsavedChanges || await ConfirmAsync("Kaydedilmemiş değişiklikler var. Kaydetmeden çıkılsın mı?");
     }
     [RelayCommand]
     private Task DiscardDraftAsync() => ExecuteAsync(async () =>
@@ -139,12 +147,12 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
     public bool IsArchivedSelection => SelectedProduct is { Archived: true };
     public bool CanEditProduct => SelectedProduct?.Archived != true;
     public bool IsTransfer => OperationIndex == 2;
-    partial void OnOperationIndexChanged(int value) => OnPropertyChanged(nameof(IsTransfer));
-    partial void OnSearchChanged(string value) => ApplyFilter();
-    partial void OnShowArchiveChanged(bool value) => ApplyFilter();
-    partial void OnFilterCategoryChanged(Choice? value) => ApplyFilter();
-    partial void OnFilterLocationChanged(Choice? value) => ApplyFilter();
-    partial void OnSelectedCategoryChanged(Choice? value) => AddTemplateFields();
+    partial void OnOperationIndexChanged(int value) { OnPropertyChanged(nameof(IsTransfer)); OnPropertyChanged(nameof(StockActionLabel)); }
+    partial void OnSearchChanged(string value) { Page = 1; ApplyFilter(); }
+    partial void OnShowArchiveChanged(bool value) { Page = 1; ApplyFilter(); }
+    partial void OnFilterCategoryChanged(Choice? value) { Page = 1; ApplyFilter(); }
+    partial void OnFilterLocationChanged(Choice? value) { Page = 1; ApplyFilter(); }
+    partial void OnSelectedCategoryChanged(Choice? value) { }
     partial void OnTemplateCategoryChanged(Choice? value) => UpdateTemplateSummary();
     partial void OnSelectedProductChanged(ProductRow? value)
     {
@@ -153,6 +161,7 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
         OnPropertyChanged(nameof(IsActiveSelection));
         OnPropertyChanged(nameof(IsArchivedSelection));
         OnPropertyChanged(nameof(CanEditProduct));
+        OnPropertyChanged(nameof(SelectedProductSummary)); OnPropertyChanged(nameof(CreatedDateLabel));
         var product = snapshot?.Products.FirstOrDefault(x => x.Id == value?.Id);
         ProductName = product?.Name ?? "";
         Note = product?.Note;
@@ -172,11 +181,11 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
             foreach (var pair in draft.Values)
             {
                 var definition = snapshot?.Attributes.FirstOrDefault(x => x.Id == pair.Key);
-                if (definition is not null) ProductAttributes.Add(new(pair.Key, definition.Name, pair.Value));
+                ProductAttributes.Add(new(pair.Key, definition?.Name ?? draft.Names[pair.Key], pair.Value));
             }
         }
         AddTemplateFields();
-        DetailTitle = product is null ? "Yeni ürün" : $"{product.Name} • {product.Code}";
+        DetailTitle = product is null ? "Yeni ürün" : product.Name;
         RefreshDetails();
     }
     private string CategoryPath(Guid? id) => id is null ? "Kategorisiz" : BuildPath(id.Value, snapshot!.Categories.Select(x => (x.Id, x.Name, x.ParentId)));
@@ -194,13 +203,7 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
         while (id.HasValue && result.Add(id.Value)) id = snapshot?.Categories.FirstOrDefault(x => x.Id == id)?.ParentId;
         return result;
     }
-    private void AddTemplateFields()
-    {
-        if (snapshot is null) return;
-        var ancestors = CategoryAncestors(SelectedCategory?.Id);
-        foreach (var id in snapshot.Templates.Where(x => ancestors.Contains(x.CategoryId)).Select(x => x.AttributeId).Distinct())
-            if (ProductAttributes.All(x => x.Id != id)) ProductAttributes.Add(new AttributeRow(id, snapshot.Attributes.Single(x => x.Id == id).Name, ""));
-    }
+    private void AddTemplateFields() { }
     private void UpdateTemplateSummary()
     {
         if (snapshot is null) return;
@@ -212,8 +215,14 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
     {
         Balances.Clear(); Movements.Clear();
         if (snapshot is null || SelectedProduct is null) return;
-        foreach (var balance in snapshot.Balances.Where(x => x.ProductId == SelectedProduct.Id)) Balances.Add(new(LocationPath(balance.LocationId), balance.Quantity));
-        foreach (var movement in snapshot.Movements.Where(x => x.ProductId == SelectedProduct.Id))
+        var stock = snapshot.Balances.Where(x => x.ProductId == SelectedProduct.Id).OrderBy(x => LocationPath(x.LocationId)).ToArray();
+        totalBalances = stock.Length; balancePage = Math.Clamp(balancePage, 1, Math.Max(1, (totalBalances + 19) / 20));
+        OnPropertyChanged(nameof(BalancePageSummary)); OnPropertyChanged(nameof(CanPreviousBalance)); OnPropertyChanged(nameof(CanNextBalance));
+        foreach (var balance in stock.Skip((balancePage - 1) * 20).Take(20)) Balances.Add(new(LocationPath(balance.LocationId), balance.Quantity));
+        var history = snapshot.Movements.Where(x => x.ProductId == SelectedProduct.Id).ToArray();
+        totalMovements = history.Length; movementPage = Math.Clamp(movementPage, 1, Math.Max(1, (totalMovements + 19) / 20));
+        OnPropertyChanged(nameof(MovementPageSummary)); OnPropertyChanged(nameof(CanPreviousMovement)); OnPropertyChanged(nameof(CanNextMovement));
+        foreach (var movement in history.Skip((movementPage - 1) * 20).Take(20))
             Movements.Add(new($"{movement.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm} • {Operations[(int)movement.Operation]} • {movement.Quantity} adet\n{LocationPath(movement.LocationId)}{(movement.DestinationId.HasValue ? " → " + LocationPath(movement.DestinationId.Value) : "")} • {movement.PreviousQuantity} → {movement.ResultQuantity}\n{movement.Note}"));
     }
     private void ApplyFilter()
@@ -226,28 +235,41 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
         {
             locationIds.Add(locationId);
             bool changed;
-            do { changed = false; foreach (var location in snapshot.Locations) if (location.ParentId.HasValue && locationIds.Contains(location.ParentId.Value)) changed |= locationIds.Add(location.Id); } while (changed);
+            do { changed = false; if (!IncludeDescendants) break; foreach (var location in snapshot.Locations) if (location.ParentId.HasValue && locationIds.Contains(location.ParentId.Value)) changed |= locationIds.Add(location.Id); } while (changed);
         }
         var balancesByProduct = snapshot.Balances.ToLookup(x => x.ProductId);
         var valuesByProduct = snapshot.Values.ToLookup(x => x.ProductId);
         var attributeNames = snapshot.Attributes.ToDictionary(x => x.Id, x => x.Name);
         var query = snapshot.Products.Where(x => x.IsArchived == ShowArchive);
         if (categoryId == Guid.Empty) query = query.Where(x => x.CategoryId is null);
-        else if (categoryId.HasValue) query = query.Where(x => CategoryAncestors(x.CategoryId).Contains(categoryId.Value));
+        else if (categoryId.HasValue) query = query.Where(x => (IncludeDescendants ? CategoryAncestors(x.CategoryId).Contains(categoryId.Value) : x.CategoryId == categoryId.Value));
         if (locationIds.Count > 0) query = query.Where(x => balancesByProduct[x.Id].Any(b => b.Quantity > 0 && locationIds.Contains(b.LocationId)));
         if (!string.IsNullOrWhiteSpace(Search))
         {
             bool Contains(string? text) => CultureInfo.GetCultureInfo("tr-TR").CompareInfo.IndexOf(text ?? "", Search.Trim(), CompareOptions.IgnoreCase) >= 0;
             query = query.Where(x => Contains(x.Name) || Contains(x.Code) || Contains(x.Note) || valuesByProduct[x.Id].Any(v => Contains(v.Value) || Contains(attributeNames.GetValueOrDefault(v.AttributeId))));
         }
+        if (long.TryParse(MinimumQuantity, out var minimum)) query = query.Where(x => balancesByProduct[x.Id].Sum(b => (long)b.Quantity) >= minimum);
+        if (long.TryParse(MaximumQuantity, out var maximum)) query = query.Where(x => balancesByProduct[x.Id].Sum(b => (long)b.Quantity) <= maximum);
+        if (CreatedAfter.HasValue) query = query.Where(x => x.CreatedUtc?.ToLocalTime().Date >= CreatedAfter.Value.Date);
+        if (CreatedBefore.HasValue) query = query.Where(x => x.CreatedUtc?.ToLocalTime().Date <= CreatedBefore.Value.Date);
+        OnPropertyChanged(nameof(FilterSummary)); OnPropertyChanged(nameof(FilterError));
+        if (FilterError.Length > 0) query = Enumerable.Empty<Product>();
+        var matches = query.OrderBy(x => x.Name).ThenBy(x => x.Id).ToArray();
+        filteredProductIds = matches.Select(x => x.Id).ToArray(); totalProducts = matches.Length;
+        Page = Math.Clamp(Page, 1, Math.Max(1, (totalProducts + 11) / 12));
+        OnPropertyChanged(nameof(IsProductListEmpty));
+        OnPropertyChanged(nameof(PageSummary)); OnPropertyChanged(nameof(CanPreviousPage)); OnPropertyChanged(nameof(CanNextPage));
         RememberDraft(previous ?? Guid.Empty);
         rebuildingSelection = true;
         SelectedProduct = null;
+        foreach (var row in Products) row.Cover?.Dispose();
         Products.Clear();
-        foreach (var product in query) Products.Add(new(product.Id, product.Name, product.Code, CategoryPath(product.CategoryId), balancesByProduct[product.Id].Sum(x => (long)x.Quantity), product.IsArchived));
+        foreach (var product in matches.Skip((Page - 1) * 12).Take(12)) Products.Add(new(product.Id, product.Name, product.Code, CategoryPath(product.CategoryId), balancesByProduct[product.Id].Sum(x => (long)x.Quantity), product.IsArchived));
         SelectedProduct = Products.FirstOrDefault(x => x.Id == previous);
         rebuildingSelection = false;
         OnSelectedProductChanged(SelectedProduct);
+        _ = LoadPageCoversAsync();
     }
     private async Task RefreshAsync(CancellationToken ct)
     {
@@ -264,7 +286,7 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
         var parentCategoryId = ParentCategory?.Id;
         var parentLocationId = ParentLocation?.Id;
         var filterId = FilterCategory?.Id;
-        Categories.Clear(); Categories.Add(new(null, "Kategorisiz / Üst kategori yok"));
+        Categories.Clear(); Categories.Add(new(null, "Kategorisiz"));
         foreach (var category in snapshot.Categories.OrderBy(x => CategoryPath(x.Id))) Categories.Add(new(category.Id, CategoryPath(category.Id)));
         SelectedCategory = Categories.FirstOrDefault(x => x.Id == categoryId);
         CategoryFilters.Clear(); CategoryFilters.Add(new(null, "Tüm kategoriler")); CategoryFilters.Add(new(Guid.Empty, "Kategorisiz"));
@@ -294,6 +316,7 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
         refreshing = false;
         OnSelectedProductChanged(SelectedProduct);
         ApplyFilter(); UpdateTemplateSummary();
+        RefreshDefinitionEditors(snapshot);
     }
     private async Task ExecuteAsync(Func<Task> action)
     {
@@ -319,7 +342,7 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
     private Task RestoreAsync(CancellationToken ct) => ExecuteAsync(async () =>
     {
         var source = await ChooseFileAsync("stocklybackup", false); if (source is null) return;
-        if (HasUnsavedChanges && !await ConfirmAsync("Kaydedilmemiş ürün değişiklikleri yedeğe dahil değildir ve geri yükleme sonrası kaybolur. Devam edilsin mi?")) return;
+        if (HasUnsavedChanges && !await ConfirmAsync("Kaydedilmemiş değişiklikler yedeğe dahil değildir ve geri yükleme sonrası kaybolur. Devam edilsin mi?")) return;
         if (!ShowWelcome)
         {
             var choice = await RestoreChoiceAsync(); if (choice == 0) return;
@@ -331,6 +354,7 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
             }
         }
         await Task.Run(() => Files.RestoreAsync(source, ct), ct);
+        ClearWorkspaceDraft(); ShowProductList = true;
         drafts.Clear();
         rebuildingSelection = true; SelectedProduct = null; rebuildingSelection = false;
         snapshot = null; ProductName = ""; Note = null; ProductAttributes.Clear();
@@ -340,8 +364,9 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
     [RelayCommand]
     private Task ExportAsync(CancellationToken ct) => ExecuteAsync(async () =>
     {
+        if (FilterError.Length > 0) throw new ArgumentException(FilterError);
         var path = await ChooseFileAsync(ExportFormat, true); if (path is null) return;
-        var ids = Products.Select(x => x.Id).ToArray();
+        var ids = filteredProductIds;
         await Task.Run(() => Files.ExportAsync(path, ids, ct), ct); Status = $"{ids.Length} ürün dışa aktarıldı: {path}";
     });
     [RelayCommand]
@@ -371,20 +396,28 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
         await Task.Run(() => Files.ImportAsync(importPreview.Rows, ct), ct);
         CanImport = false; importPreview = null; ImportSummary = "Aktarım tamamlandı."; await RefreshAsync(ct); Status = "Dosyanın tamamı içe aktarıldı.";
     });
-    [RelayCommand] private void NewProduct() { SelectedProduct = null; OnSelectedProductChanged(null); }
+    [RelayCommand] private void NewProduct() { ClearWorkspaceDraft(); SelectedProduct = null; OnSelectedProductChanged(null); ShowProductList = false; QuantityText = ""; OnPropertyChanged(nameof(SaveProductLabel)); }
     [RelayCommand]
     private Task AddAsync(CancellationToken ct) => ExecuteAsync(async () =>
     {
-        await store.SaveProductAsync(SelectedProduct?.Id ?? Guid.Empty, ProductName, Note, SelectedCategory?.Id, ProductAttributes.ToDictionary(x => x.Id, x => x.Value), ct);
-        snapshot = await store.GetSnapshotAsync(ct);
-        drafts.Remove(SelectedProduct?.Id ?? Guid.Empty);
-        OnSelectedProductChanged(SelectedProduct);
-        await RefreshAsync(ct); Status = "Ürün kaydedildi."; NewProduct();
+        if (ProductAttributes.Any(x => string.IsNullOrWhiteSpace(x.Value))) throw new ArgumentException("Her niteliğin değeri zorunludur.");
+        if (!string.IsNullOrWhiteSpace(NewAttributeName) || !string.IsNullOrWhiteSpace(NewAttributeValue) || !string.IsNullOrWhiteSpace(SelectedAttributeValue)) throw new ArgumentException("Nitelik girişini tamamlayın veya temizleyin.");
+        var oldId = SelectedProduct?.Id ?? Guid.Empty;
+        if (oldId == Guid.Empty && !ShowProductList && !string.IsNullOrWhiteSpace(QuantityText)) throw new ArgumentException("Girdiğiniz adedi önce ‘Lokasyon ve adedi ekle’ ile listeye ekleyin.");
+        await Workspace.SaveEditAsync(new(oldId, ProductName, Note, SelectedCategory?.Id,
+            ProductAttributes.ToDictionary(x => x.Name, x => x.Value),
+            InitialStocks.Select(x => new InitialStock(x.LocationId, x.Quantity)).ToArray(),
+            Photos.Select(x => x.Photo with { IsCover = x.IsCover }).ToArray()), ct);
+        snapshot = await store.GetSnapshotAsync(ct); drafts.Remove(oldId);
+        ClearWorkspaceDraft(); OnSelectedProductChanged(SelectedProduct);
+        await RefreshAsync(ct); ShowProductList = true; Status = "Ürün ve tüm bilgileri kaydedildi.";
     });
     [RelayCommand]
     private void AttachAttribute()
     {
-        if (SelectedAttribute?.Id is Guid id && ProductAttributes.All(x => x.Id != id)) ProductAttributes.Add(new(id, SelectedAttribute.Name, ""));
+        if (SelectedAttribute?.Id is not Guid id || string.IsNullOrWhiteSpace(SelectedAttributeValue)) { Status = "Nitelik seçin ve değerini girin."; return; }
+        if (ProductAttributes.Any(x => x.Name.Equals(SelectedAttribute.Name, StringComparison.CurrentCultureIgnoreCase))) { Status = "Bu nitelik zaten eklendi."; return; }
+        ProductAttributes.Add(new(id, SelectedAttribute.Name, SelectedAttributeValue.Trim())); SelectedAttributeValue = ""; SelectedAttribute = null;
     }
     [RelayCommand]
     private Task UpdateCategoryAsync(CancellationToken ct) => ExecuteAsync(async () =>
@@ -444,17 +477,15 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
     [RelayCommand]
     private Task CreateAndAttachAttributeAsync(CancellationToken ct) => ExecuteAsync(async () =>
     {
-        var draftName = ProductName; var draftNote = Note; var categoryId = SelectedCategory?.Id;
-        var values = ProductAttributes.Select(x => new AttributeRow(x.Id, x.Name, x.Value)).ToList();
-        var id = await store.CreateAttributeAsync(NewAttributeName, ct);
-        await RefreshAsync(ct);
-        ProductName = draftName; Note = draftNote; SelectedCategory = Categories.FirstOrDefault(x => x.Id == categoryId);
-        ProductAttributes.Clear(); foreach (var row in values) ProductAttributes.Add(row);
-        SelectedAttribute = Attributes.First(x => x.Id == id); AttachAttribute();
-        NewAttributeName = ""; Status = "Nitelik forma eklendi. Değerini girip ürünü kaydedin.";
+        if (string.IsNullOrWhiteSpace(NewAttributeName) || string.IsNullOrWhiteSpace(NewAttributeValue)) throw new ArgumentException("Nitelik adı ve değerini birlikte girin.");
+        if (ProductAttributes.Any(x => x.Name.Equals(NewAttributeName.Trim(), StringComparison.CurrentCultureIgnoreCase))) throw new ArgumentException("Bu nitelik zaten eklendi.");
+        var existing = Attributes.FirstOrDefault(x => x.Name.Equals(NewAttributeName.Trim(), StringComparison.CurrentCultureIgnoreCase));
+        ProductAttributes.Add(new(existing?.Id ?? Guid.NewGuid(), NewAttributeName.Trim(), NewAttributeValue.Trim()));
+        NewAttributeName = ""; NewAttributeValue = ""; Status = "Nitelik ve değeri taslağa eklendi.";
+        await Task.CompletedTask;
     });
-    [RelayCommand] private Task CreateCategoryAsync(CancellationToken ct) => ExecuteAsync(async () => { await store.CreateCategoryAsync(CategoryName, ParentCategory?.Id, ct); CategoryName = ""; await RefreshAsync(ct); Status = "Kategori oluşturuldu."; });
-    [RelayCommand] private Task CreateLocationAsync(CancellationToken ct) => ExecuteAsync(async () => { await store.CreateLocationAsync(LocationName, ParentLocation?.Id, ct); LocationName = ""; await RefreshAsync(ct); Status = "Konum oluşturuldu."; });
+    [RelayCommand] private Task CreateCategoryAsync(CancellationToken ct) => ExecuteAsync(async () => { var id = await store.CreateCategoryAsync(CategoryName, ParentCategory?.Id, ct); CategoryName = ""; await RefreshAsync(ct); SelectedCategory = Categories.First(x => x.Id == id); Status = "Kategori oluşturuldu."; });
+    [RelayCommand] private Task CreateLocationAsync(CancellationToken ct) => ExecuteAsync(async () => { var id = await store.CreateLocationAsync(LocationName, ParentLocation?.Id, ct); LocationName = ""; await RefreshAsync(ct); StockLocation = Locations.First(x => x.Id == id); Status = "Konum oluşturuldu."; });
     [RelayCommand] private Task CreateAttributeAsync(CancellationToken ct) => ExecuteAsync(async () => { await store.CreateAttributeAsync(AttributeName, ct); AttributeName = ""; await RefreshAsync(ct); Status = "Nitelik hazır."; });
     [RelayCommand]
     private Task SetTemplateAsync(CancellationToken ct) => ExecuteAsync(async () =>
@@ -474,14 +505,14 @@ public partial class MainWindowViewModel(IInventoryStore store, Func<Cancellatio
     private Task ArchiveAsync(CancellationToken ct) => ExecuteAsync(async () =>
     {
         if (SelectedProduct is null) return;
-        if (IsChanged(SelectedProduct.Id, CaptureDraft())) throw new ArgumentException("Arşiv durumunu değiştirmeden önce ürün değişikliklerini kaydedin veya geri alın.");
-        await store.SetArchivedAsync(SelectedProduct.Id, !SelectedProduct.Archived, ct); await RefreshAsync(ct); Status = "Arşiv durumu güncellendi.";
+        if (IsChanged(SelectedProduct.Id, CaptureDraft()) || HasWorkspaceChanges) throw new ArgumentException("Arşiv durumunu değiştirmeden önce ürün değişikliklerini kaydedin veya geri alın.");
+        await store.SetArchivedAsync(SelectedProduct.Id, !SelectedProduct.Archived, ct); await RefreshAsync(ct); ClearWorkspaceDraft(); ShowProductList = true; Status = "Arşiv durumu güncellendi.";
     });
     [RelayCommand]
     private Task DeleteAsync(CancellationToken ct) => ExecuteAsync(async () =>
     {
         if (SelectedProduct is not { Archived: true } product) return;
         if (!await ConfirmAsync($"{product.Name} ve tüm işlem geçmişi kalıcı silinecek. Bu işlem geri alınamaz. Devam edilsin mi?")) return;
-        await store.DeleteProductAsync(product.Id, ct); await RefreshAsync(ct); Status = "Ürün ve geçmişi kalıcı silindi.";
+        await store.DeleteProductAsync(product.Id, ct); await RefreshAsync(ct); ClearWorkspaceDraft(); ShowProductList = true; Status = "Ürün ve geçmişi kalıcı silindi.";
     });
 }

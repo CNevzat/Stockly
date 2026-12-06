@@ -9,6 +9,7 @@ public sealed class Product
     public string? Note { get; private set; }
 
     public Guid? CategoryId { get; private set; }
+    public DateTime? CreatedUtc { get; private set; }
     public bool IsArchived { get; private set; }
 
     public void Update(string name, string? note, Guid? categoryId)
@@ -36,7 +37,7 @@ public sealed class Product
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (name.Trim().Length > 200) throw new ArgumentException("Ürün adı en fazla 200 karakter olabilir.", nameof(name));
         var id = Guid.NewGuid();
-        return new Product { Id = id, Code = $"STK-{id:N}".ToUpperInvariant(), Name = name.Trim(), Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim() };
+        return new Product { CreatedUtc = DateTime.UtcNow, Id = id, Code = $"STK-{id:N}".ToUpperInvariant(), Name = name.Trim(), Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim() };
     }
 }
 

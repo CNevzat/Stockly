@@ -3,7 +3,7 @@ using Stockly.Application;
 using Stockly.Domain;
 namespace Stockly.Infrastructure;
 
-public sealed partial class SqliteProductStore(string databasePath) : IInventoryStore, IInventoryFiles
+public sealed partial class SqliteProductStore(string databasePath) : IInventoryStore, IInventoryFiles, IProductWorkspace
 {
     private InventoryDbContext CreateContext() => new(new DbContextOptionsBuilder<InventoryDbContext>()
         .UseSqlite(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString()).Options);

@@ -15,8 +15,13 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet restore Stockly.sln
-      - run: dotnet build Stockly.sln --no-restore --configuration Release
-      - run: dotnet test Stockly.sln --no-build --configuration Release --logger trx
+      - run: dotnet build Stockly.sln --no-restore --configuration Release -m:1
+      - name: Test and capture UI screens
+        run: dotnet test Stockly.sln --no-build --configuration Release --logger trx -m:1
+        env:
+          STOCKLY_TEST_SCREENSHOT: ${{ runner.temp }}/stockly-products.png
+          STOCKLY_DETAIL_SCREENSHOT: ${{ runner.temp }}/stockly-product-detail.png
+          STOCKLY_CATEGORY_SCREENSHOT: ${{ runner.temp }}/stockly-categories.png
       - name: Package Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -34,6 +39,16 @@ jobs:
           else
             bash scripts/package-macos.sh osx-x64
           fi
+      - name: Verify macOS package integrity
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          for bundle in artifacts/osx-*/Stockly.app; do
+            codesign --verify --deep --strict "$bundle"
+          done
+          for image in artifacts/osx-*/*.dmg; do
+            hdiutil verify "$image"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: Stockly-${{ matrix.os }}
@@ -46,4 +61,14 @@ jobs:
         with:
           name: Test-results-${{ matrix.os }}
           path: '**/TestResults/*.trx'
+          if-no-files-found: warn
+      - name: Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: UI-screenshots-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/stockly-products.png
+            ${{ runner.temp }}/stockly-product-detail.png
+            ${{ runner.temp }}/stockly-categories.png
           if-no-files-found: warn

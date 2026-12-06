@@ -4,6 +4,7 @@ namespace Stockly.Infrastructure;
 
 public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> options) : DbContext(options)
 {
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Location> Locations => Set<Location>();
@@ -14,6 +15,8 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
     public DbSet<StockMovement> Movements => Set<StockMovement>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<ProductImage>().HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ProductImage>().HasIndex(x => new { x.ProductId, x.IsCover });
         var product = modelBuilder.Entity<Product>();
         product.HasKey(x => x.Id);
         product.HasIndex(x => x.Code).IsUnique();

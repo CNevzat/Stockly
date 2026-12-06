@@ -114,6 +114,9 @@ namespace Stockly.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsArchived")
                         .HasColumnType("INTEGER");
 
@@ -152,6 +155,33 @@ namespace Stockly.Infrastructure.Migrations
                     b.HasIndex("AttributeId");
 
                     b.ToTable("ProductAttributes");
+                });
+
+            modelBuilder.Entity("Stockly.Domain.ProductImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<bool>("IsCover")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Thumbnail")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "IsCover");
+
+                    b.ToTable("ProductImages");
                 });
 
             modelBuilder.Entity("Stockly.Domain.StockBalance", b =>
@@ -266,6 +296,15 @@ namespace Stockly.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Stockly.Domain.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Stockly.Domain.ProductImage", b =>
+                {
                     b.HasOne("Stockly.Domain.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")

@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Stockly.Desktop" x:Class="Stockly.Desktop.DefinitionEditorView" x:DataType="local:DefinitionEditorViewModel">
+ <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16" Margin="0,16,0,0">
+  <StackPanel Spacing="8" IsVisible="{Binding RequiresParent}">
+   <TextBlock Text="{Binding ParentLabel}" FontWeight="SemiBold"/>
+   <ComboBox ItemsSource="{Binding Parents}" SelectedItem="{Binding Parent}" PlaceholderText="{Binding ParentPrompt}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanSelectParent}"/>
+  </StackPanel>
+  <Grid Grid.Row="1" ColumnDefinitions="*,340" ColumnSpacing="24">
+   <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold"/><Button Grid.Column="1" Content="{Binding AddLabel}" Command="{Binding AddCommand}" IsEnabled="{Binding CanStartAdding}" Classes="primary"/></Grid>
+    <Grid Grid.Row="1"><ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsEnabled="{Binding CanSelectParent}" Background="White"/><TextBlock Text="{Binding EmptyMessage}" IsVisible="{Binding IsEmpty}" Margin="16" TextWrapping="Wrap" IsHitTestVisible="False"/></Grid>
+   </Grid>
+   <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="20">
+    <Grid>
+     <StackPanel Spacing="12" IsVisible="{Binding !IsEditing}">
+      <TextBlock Text="Kayıt işlemleri" FontSize="18" FontWeight="SemiBold"/>
+      <TextBlock Text="Listeden bir kayıt seçin. Yeni bir kayıt için Ekle düğmesini kullanın." TextWrapping="Wrap"/>
+      <TextBlock Text="{Binding Selected.Name}" FontWeight="Bold" TextWrapping="Wrap"/>
+      <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding HasSelection}"><Button Content="Düzenle" Command="{Binding EditCommand}"/><Button Content="Sil…" Command="{Binding DeleteCommand}"/></StackPanel>
+     </StackPanel>
+     <StackPanel Spacing="12" IsVisible="{Binding IsEditing}" IsEnabled="{Binding !IsBusy}">
+      <TextBlock Text="{Binding EditorTitle}" FontSize="18" FontWeight="SemiBold"/>
+      <TextBlock Text="Ad"/><TextBox Text="{Binding Name}" MaxLength="200"/>
+      <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{Binding SaveLabel}" Classes="primary" Command="{Binding SaveCommand}"/><Button Content="İptal" Command="{Binding CancelCommand}"/></StackPanel>
+     </StackPanel>
+    </Grid>
+   </Border>
+  </Grid>
+  <StackPanel Grid.Row="2" Spacing="8"><StackPanel Orientation="Horizontal" Spacing="12"><Button Content="Önceki" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}"/><TextBlock Text="{Binding PageSummary}" VerticalAlignment="Center"/><Button Content="Sonraki" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}"/></StackPanel><TextBlock Text="{Binding Message}" TextWrapping="Wrap"/></StackPanel>
+ </Grid>
+</UserControl>
